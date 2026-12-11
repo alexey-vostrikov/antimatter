@@ -268,6 +268,43 @@ pub(super) fn file_attachments(post: &Post, k: &rune_kit::Kit) -> Option<El> {
     Some(list)
 }
 
+pub(super) fn bot_attachment(post: &Post, k: &rune_kit::Kit) -> Option<El> {
+    let attachment = post.bot()?.attachment()?;
+    let mut card = col()
+        .key(format!("bot-{}", post.id))
+        .w_full()
+        .gap(4.0)
+        .padding(12.0)
+        .radius(8.0)
+        .fill(k.c.layer_02)
+        .border(1.0, k.c.border_base);
+    if !attachment.title.is_empty() {
+        card = card.child(
+            text(attachment.title.clone())
+                .font(k.ty.body_medium)
+                .color(k.c.text_base)
+                .selectable(true),
+        );
+    }
+    if !attachment.text.is_empty() {
+        card = card.child(
+            Markdown::new(&attachment.text)
+                .selectable(true)
+                .style(
+                    MarkdownStyle::from_kit(k)
+                        .code_block(k.c.layer_03, k.c.border_base)
+                        .code_block_font(TextStyle {
+                            family: rune::Family::SystemMono,
+                            ..k.ty.mono
+                        })
+                        .body_font(k.ty.small),
+                )
+                .build(k),
+        );
+    }
+    Some(card)
+}
+
 pub(super) fn file_size(bytes: u64) -> String {
     match bytes {
         b if b >= 1 << 20 => format!("{:.1} MB", b as f64 / f64::from(1 << 20)),

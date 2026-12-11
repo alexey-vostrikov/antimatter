@@ -589,6 +589,62 @@ fn poll_counts_are_absent_without_progress_and_plain_posts_have_no_poll() {
     assert!(post.poll().is_none());
 }
 
+#[test]
+fn bot_post_exposes_its_name_and_attachment_text() {
+    let post: Post = serde_json::from_value(json!({
+        "id": "bot-post",
+        "channel_id": "c",
+        "user_id": "owner",
+        "message": "",
+        "create_at": 1,
+        "type": "",
+        "props": {
+            "from_bot": "true",
+            "override_username": "livit-appconsole",
+            "attachments": [{
+                "title": "Appconsole Deployment Started",
+                "text": "Application **ezid2 3.45.0** deployment initiated",
+                "actions": []
+            }]
+        }
+    }))
+    .unwrap();
+    assert_eq!(post.override_username(), Some("livit-appconsole"));
+    let attachment = post.bot().and_then(|p| p.attachment()).unwrap();
+    assert_eq!(attachment.title, "Appconsole Deployment Started");
+    assert!(post.poll().is_none());
+}
+
+#[test]
+fn incoming_webhook_posts_are_bot_posts() {
+    let post: Post = serde_json::from_value(json!({
+        "id": "hook-post",
+        "channel_id": "c",
+        "user_id": "owner",
+        "message": "",
+        "create_at": 1,
+        "type": "",
+        "props": {
+            "from_webhook": "true",
+            "override_username": "deploy-bot",
+            "attachments": [{"title": "Deployed", "text": "ok", "actions": []}]
+        }
+    }))
+    .unwrap();
+    assert!(post.bot().is_some());
+    assert_eq!(post.override_username(), Some("deploy-bot"));
+}
+
+#[test]
+fn ordinary_posts_are_not_bot_posts() {
+    let mut plain = matterpoll_post("p3");
+    plain["type"] = json!("");
+    plain["props"] = json!({});
+    let post: Post = serde_json::from_value(plain).unwrap();
+    assert!(post.bot().is_none());
+    assert_eq!(post.override_username(), None);
+}
+
 #[tokio::test]
 async fn vote_posts_the_action_then_refetches_the_post() {
     let server = MockServer::start().await;

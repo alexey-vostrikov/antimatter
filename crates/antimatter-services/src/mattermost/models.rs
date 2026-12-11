@@ -100,30 +100,48 @@ pub struct Post {
     #[serde(default, rename = "type")]
     pub type_: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub props: Option<Poll>,
+    pub props: Option<Box<PostProps>>,
 }
 
 impl Post {
-    pub fn poll(&self) -> Option<&Poll> {
+    pub fn poll(&self) -> Option<&PostProps> {
         if self.type_ == POLL_POST_TYPE {
-            self.props.as_ref()
+            self.props.as_deref()
         } else {
             None
         }
+    }
+
+    pub fn bot(&self) -> Option<&PostProps> {
+        self.props
+            .as_deref()
+            .filter(|props| props.from_bot == "true" || props.from_webhook == "true")
+    }
+
+    pub fn override_username(&self) -> Option<&str> {
+        self.bot()
+            .map(|props| props.override_username.as_str())
+            .filter(|name| !name.is_empty())
     }
 }
 
 pub const POLL_POST_TYPE: &str = "custom_matterpoll";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct Poll {
+pub struct PostProps {
     #[serde(default, rename = "poll_id")]
     pub poll_id: String,
+    #[serde(default)]
+    pub from_bot: String,
+    #[serde(default)]
+    pub from_webhook: String,
+    #[serde(default)]
+    pub override_username: String,
     #[serde(default)]
     pub attachments: Vec<PollAttachment>,
 }
 
-impl Poll {
+impl PostProps {
     pub fn attachment(&self) -> Option<&PollAttachment> {
         self.attachments.first()
     }

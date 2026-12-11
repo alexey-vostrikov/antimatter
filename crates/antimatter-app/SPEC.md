@@ -390,6 +390,10 @@ test does not need a local `.env.local` and passes in CI. The build does not nee
 the Giphy key is optional and read at runtime. This does not permit
 plaintext credential storage; Remember and the Keychain rules are unchanged.
 
+## Bot posts
+
+A bot post (`Post::bot()`, see [services Bot posts](../antimatter-services/SPEC.md#bot-posts)) shows `props.override_username` in the author slot in place of the user's name, with the same colour and truncation. Its `props.attachment()` renders in the post body after the file attachments as a card (`workspace::attachments::bot_attachment`, key `bot-{post id}`): the title in medium body text and the text as Markdown, with no card when both are empty. Plain posts are unchanged.
+
 ## Polls
 
 Polls follow the former Swift Matterpoll flow (`MattermostPolls.swift`, removed; see `11e1499`). A poll is a `custom_matterpoll` post; its

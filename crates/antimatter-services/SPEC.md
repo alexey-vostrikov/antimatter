@@ -109,10 +109,15 @@ does not parse them as calendar dates.
 
 ## Polls
 
-`mattermost/models.rs` models Matterpoll polls. `Post.props` is `Option<Poll>` (the poll's `poll_id` and attachments),
-and `Post::poll()` returns it only when `type` is `custom_matterpoll`. `PollAction` splits a trailing
+`mattermost/models.rs` models Matterpoll polls. `Post.props` is `Option<Box<PostProps>>`, holding the poll's `poll_id`, the bot fields and the attachments. `Post::poll()` returns the props only when `type` is `custom_matterpoll`. `PollAction` splits a trailing
 ` (n)` from the option label: `option()` gives the text and `vote_count()` gives `Some(n)` only when present.
 `is_vote()` matches `button` actions whose id starts with `vote`, excluding `resetVote`.
+
+## Bot posts
+
+A post whose `props.from_bot` or `props.from_webhook` is `"true"` is a bot post (`Post::bot()`). Incoming webhooks set `from_webhook`, bot accounts set `from_bot`. Its `message` is usually empty; its content is
+`props.attachments` (`Post::bot()` then `PostProps::attachment()`), and `props.override_username` names the bot in place of the
+owning user (`Post::override_username()`, empty values give `None`). Plain posts carry `props` as `{}` or none and are not bot posts.
 
 `Client::create_poll` posts `/poll` with every question and option quoted (inner quotes escaped) and appends
 `--progress`, so vote counts are reported. `vote_poll` and `end_poll` post the action (`end_poll` also submits the

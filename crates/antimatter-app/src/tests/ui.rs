@@ -1200,6 +1200,38 @@ fn only_the_poll_creator_sees_end_poll_and_it_confirms_first() {
 }
 
 #[test]
+fn bot_post_renders_its_attachment_under_the_bot_name() {
+    let mut rt = synthetic_runtime();
+    let bot: antimatter_services::mattermost::Post = serde_json::from_value(serde_json::json!({
+        "id": "bot-post",
+        "channel_id": "c",
+        "user_id": "owner",
+        "message": "",
+        "create_at": 1,
+        "type": "",
+        "props": {
+            "from_bot": "true",
+            "override_username": "livit-appconsole",
+            "attachments": [{
+                "title": "Appconsole Deployment Started",
+                "text": "Application **ezid2 3.45.0** deployment initiated",
+                "actions": []
+            }]
+        }
+    }))
+    .unwrap();
+    rt.state.posts = vec![bot];
+    rt.invalidate();
+    rt.frame(0.0);
+    assert!(rt.find("bot-bot-post").is_some());
+    assert!(
+        rt.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("livit-appconsole"))
+    );
+}
+
+#[test]
 fn create_poll_dialog_validates_before_any_request() {
     let mut rt = synthetic_runtime();
     rt.state.channel = Some("c".into());

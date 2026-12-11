@@ -219,11 +219,15 @@ pub(super) fn post_row_in(s: &State, posts: &[Post], i: usize, in_thread: bool) 
                         .center_y()
                         .children((!continued).then(|| author_marker(s, post, c)))
                         .children((!continued).then(|| {
-                            text(s.names.get(&post.user_id).unwrap_or(&post.user_id))
-                                .shrink()
-                                .font(k.ty.small)
-                                .color(crate::name_colors::color_for(&s.name_colors, &post.user_id))
-                                .truncate()
+                            text(post.override_username().unwrap_or_else(|| {
+                                s.names
+                                    .get(&post.user_id)
+                                    .map_or(&post.user_id, String::as_str)
+                            }))
+                            .shrink()
+                            .font(k.ty.small)
+                            .color(crate::name_colors::color_for(&s.name_colors, &post.user_id))
+                            .truncate()
                         })),
                 )
                 .child(
@@ -297,6 +301,7 @@ pub(super) fn post_row_in(s: &State, posts: &[Post], i: usize, in_thread: bool) 
                         )
                         .children(image_attachments(post, s, &k))
                         .children(file_attachments(post, &k))
+                        .children(bot_attachment(post, &k))
                         .children(link_preview(s, post, &k))
                         .children(reaction_pills(s, post, &k))
                         .children(poll_card(s, post, &k)),
