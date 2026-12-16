@@ -88,6 +88,9 @@ pub struct Settings {
     /// Name colours the user picked, as `#rrggbb`, keyed by Mattermost user id. Users without
     /// an entry keep the colour assigned from the palette.
     pub name_colors: BTreeMap<String, String>,
+    /// UI zoom over the display's scale factor, in percent: 100 is the display's own scale,
+    /// 150 half again as large. 50–400 when applied.
+    pub ui_zoom: u16,
 }
 
 impl Default for Settings {
@@ -109,6 +112,7 @@ impl Default for Settings {
             workspace_open_previews: true,
             automatically_open_direct_messages_in_new_window: false,
             name_colors: BTreeMap::new(),
+            ui_zoom: 100,
         }
     }
 }

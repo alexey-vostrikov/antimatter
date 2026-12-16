@@ -258,12 +258,19 @@ fn main() {
             s.touch_typing();
             s.autosave();
             s.fetch_post_gifs();
+            let zoom_changed = if (s.ui_zoom - s.zoom_applied).abs() > f32::EPSILON {
+                tx.set_ui_zoom(s.ui_zoom);
+                s.zoom_applied = s.ui_zoom;
+                true
+            } else {
+                false
+            };
             if !s.window_focused {
-                return false;
+                return zoom_changed;
             }
             tx.wake_after(std::time::Duration::from_secs_f64(HALF - clock % HALF));
             let on = ((clock / HALF) as u64).is_multiple_of(2);
-            std::mem::replace(&mut s.caret_on, on) != on
+            std::mem::replace(&mut s.caret_on, on) != on || zoom_changed
         }),
         on_key: Some(crate::tabs::window_key),
         setup: Some(|s, waker| {
@@ -295,6 +302,7 @@ fn main() {
     let prefs_accent = prefs.accent_color;
     let prefs_name_colors = prefs.name_colors.clone();
     let prefs_theme = crate::settings::theme_for(prefs.theme);
+    let prefs_ui_zoom = (prefs.ui_zoom as f32 / 100.0).clamp(0.5, 4.0);
     let handle = app.handle();
     let (settings, settings_app) =
         crate::settings::window(&mut app, prefs, settings_path(), load_error, handle.clone());
@@ -322,6 +330,8 @@ fn main() {
             notifications_enabled: prefs_notify.0,
             notification_sounds_enabled: prefs_notify.1,
             name_colors: prefs_name_colors,
+            ui_zoom: prefs_ui_zoom,
+            zoom_applied: prefs_ui_zoom,
             ..State::default()
         };
         if !rune::is_headless() {
@@ -356,6 +366,7 @@ fn main() {
         state
     })
     .titlebar(rune::Titlebar::new(crate::workspace::TITLEBAR))
+    .ui_zoom(prefs_ui_zoom)
     .turn_scope(|_| {}, State::autosave)
     .on_close(|s, _| s.close())
     .on_focus(|s, focused, tx| {
