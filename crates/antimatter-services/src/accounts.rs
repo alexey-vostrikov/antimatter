@@ -107,6 +107,83 @@ pub trait CredentialStore {
     fn remove(&mut self, key: &AccountKey) -> Result<()>;
 }
 
+#[cfg(not(target_os = "macos"))]
+#[derive(Default)]
+pub struct FileCredentials {
+    path: Option<PathBuf>,
+}
+
+#[cfg(not(target_os = "macos"))]
+impl FileCredentials {
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        Self { path: Some(path.into()) }
+    }
+
+    fn path(&self) -> Result<PathBuf> {
+        if let Some(path) = &self.path {
+            return Ok(path.clone());
+        }
+        let root = AccountStore::<Self>::default_root()?;
+        Ok(root.join("credentials.json"))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CredentialFile {
+    version: u32,
+    #[serde(default)]
+    secrets: std::collections::BTreeMap<String, String>,
+}
+
+#[cfg(not(target_os = "macos"))]
+impl CredentialStore for FileCredentials {
+    fn get(&self, key: &AccountKey) -> Result<Option<Secret>> {
+        let path = self.path()?;
+        let Some(file) = read_json::<CredentialFile>(&path)? else {
+            return Ok(None);
+        };
+        check_version(file.version)?;
+        match file.secrets.get(&key.credential_account()?) {
+            Some(token) => Secret::new(token.clone())
+                .map(Some)
+                .map_err(|_| Error::Invalid("invalid stored credential")),
+            None => Ok(None),
+        }
+    }
+
+    fn save(&mut self, key: &AccountKey, token: &Secret) -> Result<()> {
+        let path = self.path()?;
+        if let Some(parent) = path.parent() {
+            ensure_dir(parent)?;
+        }
+        let mut file = read_json::<CredentialFile>(&path)?.unwrap_or(CredentialFile {
+            version: VERSION,
+            secrets: Default::default(),
+        });
+        check_version(file.version)?;
+        file.secrets
+            .insert(key.credential_account()?, token.expose().to_owned());
+        atomic_json(&path, &file)
+    }
+
+    fn remove(&mut self, key: &AccountKey) -> Result<()> {
+        let path = self.path()?;
+        let Some(mut file) = read_json::<CredentialFile>(&path)? else {
+            return Ok(());
+        };
+        check_version(file.version)?;
+        file.secrets.remove(&key.credential_account()?);
+        atomic_json(&path, &file)
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub type AppCredentials = KeychainCredentials;
+#[cfg(not(target_os = "macos"))]
+pub type AppCredentials = FileCredentials;
+
 #[cfg(target_os = "macos")]
 pub struct KeychainCredentials {
     service: String,
@@ -359,9 +436,16 @@ pub struct AccountStore<C: CredentialStore> {
 }
 
 impl<C: CredentialStore> AccountStore<C> {
+    #[cfg(target_os = "macos")]
     pub fn default_root() -> Result<PathBuf> {
         let home = std::env::var_os("HOME").ok_or(Error::Invalid("missing home directory"))?;
         Ok(PathBuf::from(home).join("Library/Application Support/Antimatter/Rust/v1"))
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn default_root() -> Result<PathBuf> {
+        let home = std::env::var_os("HOME").ok_or(Error::Invalid("missing home directory"))?;
+        Ok(PathBuf::from(home).join(".config/antimatter"))
     }
 
     pub fn open(root: impl AsRef<Path>, credentials: C) -> Result<Self> {

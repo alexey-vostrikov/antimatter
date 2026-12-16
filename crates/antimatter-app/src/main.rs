@@ -40,7 +40,7 @@ use rune::{AppSpec, TextEdit};
 use std::sync::Arc;
 
 fn settings_path() -> Option<std::path::PathBuf> {
-    accounts::AccountStore::<accounts::KeychainCredentials>::default_root()
+    accounts::AccountStore::<accounts::AppCredentials>::default_root()
         .ok()
         .map(|root| root.join(settings_store::FILE_NAME))
 }
@@ -338,8 +338,8 @@ fn main() {
             state.check_for_update();
             state.runtime.as_ref().unwrap().spawn(async move {
                 let result = async {
-                    let root = accounts::AccountStore::<accounts::KeychainCredentials>::default_root()?;
-                    let store = Persistence::open(root, accounts::KeychainCredentials::default()).await?;
+                    let root = accounts::AccountStore::<accounts::AppCredentials>::default_root()?;
+                    let store = Persistence::open(root, accounts::AppCredentials::default()).await?;
                     let accounts = store.accounts().await?;
                     let selected = store.selected().await?;
                     Ok::<_, accounts::Error>((store, accounts, selected))
