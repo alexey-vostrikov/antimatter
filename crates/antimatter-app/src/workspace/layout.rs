@@ -1,6 +1,49 @@
 use super::sidebar::{Section, section};
 use super::*;
 
+/// The UI zoom steps the titlebar dropdown offers, over the display's own scale.
+const ZOOM_STEPS: [f32; 12] = [
+    0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5,
+];
+
+fn zoom_label(zoom: f32) -> String {
+    format!("{}%", (zoom * 100.0).round() as i32)
+}
+
+/// The titlebar's UI zoom dropdown (CSD): 75% to 350%. Choosing a step applies it at once
+/// (`Tx::set_ui_zoom`) and saves it to `settings.json` as `uiZoom`.
+fn zoom_menu(s: &State, layer: &mut Vec<El>, k: &rune_kit::Kit) -> El {
+    let labels: Vec<String> = ZOOM_STEPS.iter().map(|zoom| zoom_label(*zoom)).collect();
+    let current = zoom_label(s.ui_zoom);
+    Select::new("zoom", &labels)
+        .label("Zoom")
+        .current(Some(&current))
+        .appearance(SelectAppearance::Inline)
+        .open(s.zoom_open)
+        .on_toggle(|s: &mut State| s.zoom_open = !s.zoom_open)
+        .on_close(|s: &mut State| s.zoom_open = false)
+        .on_choose(|s: &mut State, value: &str, tx: &mut rune::Tx| {
+            let zoom = value
+                .trim_end_matches('%')
+                .parse::<f32>()
+                .map(|percent| (percent / 100.0).clamp(0.5, 4.0))
+                .unwrap_or(1.0);
+            s.zoom_open = false;
+            if (s.ui_zoom - zoom).abs() < f32::EPSILON {
+                return;
+            }
+            s.ui_zoom = zoom;
+            s.zoom_applied = zoom;
+            tx.set_ui_zoom(zoom);
+            if let Some(settings) = &s.settings_app {
+                settings.update(move |settings, _| {
+                    settings.change(move |prefs| prefs.ui_zoom = (zoom * 100.0).round() as u16);
+                });
+            }
+        })
+        .build(k, layer)
+}
+
 pub(crate) fn workspace(s: &State) -> El {
     let mut layer = Vec::new();
     let k = workspace_theme();
@@ -421,7 +464,9 @@ pub(crate) fn workspace(s: &State) -> El {
                 .gap(12.0)
                 .window_drag()
                 .fill(c.layer_01)
-                .child(tab_strip(s, &mut layer)),
+                .child(tab_strip(s, &mut layer))
+                .child(el().grow(1.0).window_drag())
+                .child(zoom_menu(s, &mut layer, &k)),
         );
     let actions = rune::row().w_full().gap(8.0).flex_wrap();
     main = main.child(col().w_full().px(16.0).pb(8.0).gap(4.0).child(actions));

@@ -126,6 +126,13 @@ pub(crate) struct State {
     pub(crate) archived_collapsed: bool,
     pub(crate) dms_collapsed: bool,
     pub(crate) server_open: bool,
+    /// UI zoom over the display's scale factor (`settings.json`'s `uiZoom`): what the view
+    /// shows and the zoom dropdown sets.
+    pub(crate) ui_zoom: f32,
+    /// The zoom the window's runtime has been told (`Tx::set_ui_zoom`); differs from `ui_zoom`
+    /// until the next poll applies it.
+    pub(crate) zoom_applied: f32,
+    pub(crate) zoom_open: bool,
     pub(crate) notifications_enabled: bool,
     pub(crate) notification_sounds_enabled: bool,
     pub(crate) name_colors: std::collections::BTreeMap<String, String>,
@@ -1272,6 +1279,9 @@ impl Default for State {
             archived_collapsed: false,
             dms_collapsed: false,
             server_open: false,
+            ui_zoom: 1.0,
+            zoom_applied: 1.0,
+            zoom_open: false,
             notifications_enabled: true,
             notification_sounds_enabled: true,
             name_colors: Default::default(),
