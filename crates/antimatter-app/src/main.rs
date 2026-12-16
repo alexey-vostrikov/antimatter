@@ -61,6 +61,9 @@ fn settings_prefs() -> (settings_store::Settings, Option<String>) {
 }
 
 fn main() {
+    // The desktop's name for the window (Wayland app_id, X11 WM_CLASS), which matches
+    // `antimatter.desktop`: GNOME and friends look the window's icon up by it.
+    rune::set_app_id("antimatter");
     let args: Vec<_> = std::env::args().collect();
     if !rune::is_headless()
         && args
