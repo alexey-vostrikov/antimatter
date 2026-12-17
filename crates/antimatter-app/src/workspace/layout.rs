@@ -1,20 +1,22 @@
 use super::sidebar::{Section, section};
 use super::*;
 
-/// The UI zoom steps the titlebar dropdown offers, over the display's own scale.
-const ZOOM_STEPS: [f32; 12] = [
-    0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5,
-];
+/// The UI zoom steps the titlebar dropdown offers (percent of the display's own scale).
+const ZOOM_STEPS: [u16; 12] = [75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350];
 
-fn zoom_label(zoom: f32) -> String {
-    format!("{}%", (zoom * 100.0).round() as i32)
+fn zoom_label(percent: u16) -> String {
+    format!("{percent}%")
 }
 
 /// The titlebar's UI zoom dropdown (CSD): 75% to 350%. Choosing a step applies it at once
-/// (`Tx::set_ui_zoom`) and saves it to `settings.json` as `uiZoom`.
+/// (`Tx::set_ui_zoom`) and saves it to `settings.json` as `uiZoom`. A value that isn't one of
+/// the steps leaves the zoom alone.
 fn zoom_menu(s: &State, layer: &mut Vec<El>, k: &rune_kit::Kit) -> El {
-    let labels: Vec<String> = ZOOM_STEPS.iter().map(|zoom| zoom_label(*zoom)).collect();
-    let current = zoom_label(s.ui_zoom);
+    let labels: Vec<String> = ZOOM_STEPS
+        .iter()
+        .map(|percent| zoom_label(*percent))
+        .collect();
+    let current = zoom_label((s.ui_zoom * 100.0).round() as u16);
     Select::new("zoom", &labels)
         .label("Zoom")
         .current(Some(&current))
@@ -23,23 +25,22 @@ fn zoom_menu(s: &State, layer: &mut Vec<El>, k: &rune_kit::Kit) -> El {
         .on_toggle(|s: &mut State| s.zoom_open = !s.zoom_open)
         .on_close(|s: &mut State| s.zoom_open = false)
         .on_choose(|s: &mut State, value: &str, tx: &mut rune::Tx| {
-            let zoom = value
-                .trim_end_matches('%')
-                .parse::<f32>()
-                .map(|percent| (percent / 100.0).clamp(0.5, 4.0))
-                .unwrap_or(1.0);
             s.zoom_open = false;
+            let Some(percent) = value
+                .strip_suffix('%')
+                .and_then(|text| text.parse::<u16>().ok())
+                .filter(|percent| ZOOM_STEPS.contains(percent))
+            else {
+                return;
+            };
+            let zoom = antimatter_services::settings::ui_zoom_factor(percent);
             if (s.ui_zoom - zoom).abs() < f32::EPSILON {
                 return;
             }
             s.ui_zoom = zoom;
             s.zoom_applied = zoom;
             tx.set_ui_zoom(zoom);
-            if let Some(settings) = &s.settings_app {
-                settings.update(move |settings, _| {
-                    settings.change(move |prefs| prefs.ui_zoom = (zoom * 100.0).round() as u16);
-                });
-            }
+            s.save_ui_zoom(percent);
         })
         .build(k, layer)
 }

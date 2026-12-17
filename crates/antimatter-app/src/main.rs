@@ -305,10 +305,16 @@ fn main() {
     let prefs_accent = prefs.accent_color;
     let prefs_name_colors = prefs.name_colors.clone();
     let prefs_theme = crate::settings::theme_for(prefs.theme);
-    let prefs_ui_zoom = (prefs.ui_zoom as f32 / 100.0).clamp(0.5, 4.0);
+    let prefs_ui_zoom = settings_store::ui_zoom_factor(prefs.ui_zoom);
     let handle = app.handle();
-    let (settings, settings_app) =
-        crate::settings::window(&mut app, prefs, settings_path(), load_error, handle.clone());
+    let prefs_path = settings_path();
+    let (settings, settings_app) = crate::settings::window(
+        &mut app,
+        prefs,
+        prefs_path.clone(),
+        load_error,
+        handle.clone(),
+    );
     let app = app.menu_item(
         rune::MenuItem::new("Settings…", |s: &mut State, _: &mut rune::Tx| {
             if let Some(settings) = &s.settings {
@@ -322,6 +328,7 @@ fn main() {
         let mut state = State {
             settings: Some(settings),
             settings_app: Some(settings_app),
+            settings_path: prefs_path,
             message_font_size: prefs_font_size,
             composer_font_size: prefs_composer_font.0,
             composer_font_family: prefs_composer_font.1,

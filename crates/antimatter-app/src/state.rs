@@ -3,7 +3,7 @@ use antimatter_services::{
     accounts::{Account, AccountKey, Draft, LoginMethod, Navigation, Persistence},
     conversation::{Intent, Pending, ThreadPreview, Unread},
     mattermost::{self, Channel, Post, Secret, ServerOrigin, Team},
-    settings::MessageSpacing,
+    settings::{self, MessageSpacing},
     websocket,
 };
 use rune::PointerPress;
@@ -246,6 +246,9 @@ pub(crate) struct State {
     pub(crate) update: crate::updater::UpdateState,
     pub(crate) settings: Option<rune::WindowHandle>,
     pub(crate) settings_app: Option<rune::AppHandle<crate::settings::SettingsState>>,
+    /// Where `settings.json` lives, so the workspace can save a preference (the UI zoom) even
+    /// when the settings window isn't showing.
+    pub(crate) settings_path: Option<std::path::PathBuf>,
     pub(crate) settings_rows: Vec<crate::settings::AccountRow>,
 }
 
@@ -1188,6 +1191,32 @@ impl State {
             .map(|a| a.username.as_str())
     }
 
+    /// Saves the UI zoom to `settings.json`. Through the settings window's state when it is
+    /// running, so it keeps its own copy in step; otherwise the file is read, amended and
+    /// rewritten here.
+    pub(crate) fn save_ui_zoom(&self, percent: u16) {
+        if let Some(settings) = &self.settings_app {
+            settings.update(move |settings, _| {
+                settings.change(move |prefs| prefs.ui_zoom = percent);
+            });
+            return;
+        }
+        let Some(path) = &self.settings_path else {
+            return;
+        };
+        match settings::load(path) {
+            Ok(mut prefs) => {
+                prefs.ui_zoom = percent;
+                if let Err(error) = settings::save(path, &prefs) {
+                    eprintln!("Could not save the UI zoom: {error}");
+                }
+            }
+            Err(error) => {
+                eprintln!("Could not save the UI zoom: settings.json is not readable ({error})")
+            }
+        }
+    }
+
     pub(crate) fn publish_settings_accounts(&mut self) {
         let Some(settings) = self.settings_app.clone() else {
             return;
@@ -1395,6 +1424,7 @@ impl Default for State {
             update: crate::updater::UpdateState::Idle,
             settings: None,
             settings_app: None,
+            settings_path: None,
             settings_rows: Vec::new(),
         }
     }

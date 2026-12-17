@@ -60,7 +60,7 @@ impl SettingsState {
     }
 
     pub(crate) fn new(prefs: Settings, path: Option<PathBuf>, load_error: Option<String>) -> Self {
-        let applied_zoom = (prefs.ui_zoom as f32 / 100.0).clamp(0.5, 4.0);
+        let applied_zoom = settings::ui_zoom_factor(prefs.ui_zoom);
         Self {
             prefs,
             path,
@@ -112,7 +112,7 @@ impl SettingsState {
         );
         let theme = theme_for(self.prefs.theme);
         let name_colors = self.prefs.name_colors.clone();
-        let ui_zoom = (self.prefs.ui_zoom as f32 / 100.0).clamp(0.5, 4.0);
+        let ui_zoom = settings::ui_zoom_factor(self.prefs.ui_zoom);
         self.workspace_action(move |ws| {
             ws.accent = accent;
             ws.notifications_enabled = notify.0;
@@ -134,7 +134,7 @@ impl SettingsState {
 /// Applies the zoom this window's settings hold to its own runtime, as a change (`Zoom` in
 /// Appearance, or the workspace's dropdown) lands on the shared settings.
 pub(crate) fn zoom_poll(s: &mut SettingsState, _: f64, tx: &mut rune::Tx) -> bool {
-    let zoom = (s.prefs.ui_zoom as f32 / 100.0).clamp(0.5, 4.0);
+    let zoom = settings::ui_zoom_factor(s.prefs.ui_zoom);
     if (zoom - s.applied_zoom).abs() > f32::EPSILON {
         s.applied_zoom = zoom;
         tx.set_ui_zoom(zoom);
