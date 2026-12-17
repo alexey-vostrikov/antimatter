@@ -10,6 +10,9 @@ from how far the original pixel was from the background toward that colour)
 so no beige fringe shows on a dark panel.
 
 usage: scripts/gen-linux-icons.py   (writes crates/antimatter-app/assets/linux/icons)
+
+Needs Pillow (`pip install Pillow`) and the macOS icon at icon.iconset/icon_512x512.png.
+Install the result into the desktop with scripts/install-linux-desktop.py.
 """
 import pathlib
 from collections import deque
